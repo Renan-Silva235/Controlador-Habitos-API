@@ -33,4 +33,11 @@ public class GlobalExceptionHandler {
 
     return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ValidationErrorResponse(HttpStatus.BAD_REQUEST.value(), messages, LocalDateTime.now()));
   }
+
+  @ExceptionHandler(EmailAlreadyExistsException.class)
+  public ResponseEntity<ErrorResponse> handleEmailAlreadyExists(
+          EmailAlreadyExistsException error) {
+
+    return build(HttpStatus.CONFLICT, error.getMessage());
+  }
 }
