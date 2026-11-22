@@ -1,15 +1,17 @@
 package com.habito_controle.GenericDto;
 
+import com.habito_controle.Enums.Codes;
+
 public record ApiResponse<T>(
         boolean success,
-        String msg,
+        Codes code,
         T data
 ) {
-    public static <T> ApiResponse<T> success(String msg){
-        return new ApiResponse<>(true, msg, null);
+    public static <T> ApiResponse<T> success(Codes code){
+        return new ApiResponse<>(true, code, null);
     }
 
-    public static <T> ApiResponse<T> success(String msg, T data){
-        return new ApiResponse<>(true, msg, data);
+    public static <T> ApiResponse<T> success(Codes code, T data){
+        return new ApiResponse<>(true, code, data);
     }
 }
