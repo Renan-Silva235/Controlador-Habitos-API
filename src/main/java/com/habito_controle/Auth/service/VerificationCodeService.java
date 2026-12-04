@@ -3,6 +3,7 @@ package com.habito_controle.Auth.service;
 import com.habito_controle.Auth.entity.VerificationCode;
 import com.habito_controle.Auth.repository.VerificationCodeRepository;
 import com.habito_controle.Common.enums.VerificationCodeType;
+import com.habito_controle.Enums.Codes;
 import com.habito_controle.Exceptions.ApiException;
 import com.habito_controle.Exceptions.BusinessException;
 import com.habito_controle.Exceptions.TooManyAttemptsException;
@@ -49,24 +50,24 @@ public class VerificationCodeService {
     public void validateCode(User user, VerificationCodeType type, String plainCode){
         VerificationCode verificationCode = verificationCodeRepository
                 .findByUserAndTypeAndActiveTrue(user, type)
-                .orElseThrow(() -> new BusinessException("Código Incorreto."));
+                .orElseThrow(() -> new BusinessException(Codes.INVALID_CODE));
 
         if(verificationCode.getExpiresAt().isBefore(LocalDateTime.now())){
             verificationCode.setActive(false);
             verificationCodeRepository.save(verificationCode);
-            throw new BusinessException("Este código expirou.");
+            throw new BusinessException(Codes.EXPIRED_CODE);
         }
 
         if(verificationCode.getAttempts() >= MAX_ATTEMPTS) {
             verificationCode.setActive(false);
             verificationCodeRepository.save(verificationCode);
-            throw new TooManyAttemptsException("Muitas tentativas incorretas. Solicite um novo código.");
+            throw new TooManyAttemptsException(Codes.TOO_MANY_ATTEMPTS);
         }
 
         if(!passwordEncoder.matches(plainCode, verificationCode.getCodeHash())){
             verificationCode.setAttempts(verificationCode.getAttempts() + 1);
             verificationCodeRepository.save(verificationCode);
-            throw new BusinessException("Código incorreto.");
+            throw new BusinessException(Codes.INVALID_CODE);
         }
 
         verificationCode.setActive(false);
@@ -74,3 +75,4 @@ public class VerificationCodeService {
     }
 
 }
+

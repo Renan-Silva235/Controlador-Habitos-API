@@ -5,12 +5,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
 public record VerifyEmailDto(
-        @NotBlank(message = "O campo e-mail é obrigatório.")
-        @Email(message = "Insira um e-mail válido.")
+        @NotBlank()
+        @Email()
         String email,
 
-        @NotBlank(message = "O campo código é obrigatório.")
-        @Pattern(regexp = "\\d{6}", message = "O código deve ter 6 dígitos.")
+        @NotBlank()
+        @Pattern(regexp = "\\d{6}")
         String code
 ) {
 }

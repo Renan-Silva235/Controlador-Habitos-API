@@ -3,6 +3,7 @@ package com.habito_controle.User.service;
 import com.habito_controle.Auth.service.VerificationCodeService;
 import com.habito_controle.Common.enums.VerificationCodeType;
 import com.habito_controle.Email.service.EmailService;
+import com.habito_controle.Enums.Codes;
 import com.habito_controle.Exceptions.EmailAlreadyExistsException;
 import com.habito_controle.User.dto.request.UserRegisterDto;
 import com.habito_controle.User.entity.User;
@@ -29,22 +30,27 @@ public class UserService {
     private EmailService emailService;
 
     public void registerUser(UserRegisterDto userRegisterDto){
-        Optional<User> emailAlreadyExist = userRepository.findByEmail(userRegisterDto.email());
+        Optional<User> existingUser = userRepository.findByEmail(userRegisterDto.email());
 
-        if(emailAlreadyExist.isPresent()){
-            throw new EmailAlreadyExistsException("Já existe uma conta vinculada com esse e-mail.");
+        User user;
+        if (existingUser.isPresent()) {
+            user = existingUser.get();
+            if (user.isEmailVerified()) {
+                throw new EmailAlreadyExistsException(Codes.INVALID_ARGUMENTS_EMAILALREADYEXIST);
+            }
+            user.setName(userRegisterDto.name());
+            user.setPassword(this.passwordEncoder.encode(userRegisterDto.password()));
+        } else {
+            user = new User();
+            user.setName(userRegisterDto.name());
+            user.setEmail(userRegisterDto.email());
+            user.setPassword(this.passwordEncoder.encode(userRegisterDto.password()));
         }
 
-        String passwordHash = this.passwordEncoder.encode(userRegisterDto.password());
+        this.userRepository.save(user);
 
-        User newUser = new User();
-        newUser.setName(userRegisterDto.name());
-        newUser.setEmail(userRegisterDto.email());
-        newUser.setPassword(passwordHash);
-
-        this.userRepository.save(newUser);
-
-        String code = verificationCodeService.generateCode(newUser, VerificationCodeType.EMAIL_VERIFICATION);
-        emailService.sendVerificationCode(newUser.getEmail(), code);
+        String code = verificationCodeService.generateCode(user, VerificationCodeType.EMAIL_VERIFICATION);
+        emailService.sendVerificationCode(user.getEmail(), code);
     }
 }
+

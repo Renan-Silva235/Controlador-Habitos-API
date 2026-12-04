@@ -6,15 +6,26 @@ import jakarta.validation.constraints.Size;
 import org.hibernate.validator.constraints.Length;
 
 public record UserRegisterDto(
-        @NotBlank(message = "O campo nome é obrigatório.")
-        @Size(min = 3, max = 100, message = "Nome deve ter no mínimo 3 caracteres e no máximo 100 caracteres.")
+        @NotBlank()
+        @Size(min = 3, max = 100)
         String name,
 
-        @Email(message = "Insira um e-mail válido.")
-        @NotBlank(message = "O campo email é obrigatório.")
+        @Email()
+        @NotBlank()
         String email,
 
-        @NotBlank(message = "O campo Senha é obrigatório.")
-        @Size(min = 6, message = "O campo senha deve ter no mínimo 6 caracteres.")
+        @NotBlank()
+        @Size(min = 6)
         String password
 ) {}
+
+/*
+* "O campo nome é obrigatório."
+* "Nome deve ter no mínimo 3 caracteres e no máximo 100 caracteres."
+*
+* "Insira um e-mail válido."
+* "O campo email é obrigatório."
+*
+* "O campo Senha é obrigatório."
+* "O campo senha deve ter no mínimo 6 caracteres."
+* */
