@@ -1,7 +1,14 @@
 package com.habito_controle.Exceptions;
 
+import com.habito_controle.Enums.Codes;
+
 public class EmailAlreadyExistsException extends RuntimeException {
-    public EmailAlreadyExistsException(String message) {
-        super(message);
+    private final Codes code;
+
+    public EmailAlreadyExistsException(Codes code){
+        this.code = code;
+    }
+    public Codes getCode(){
+        return code;
     }
 }
