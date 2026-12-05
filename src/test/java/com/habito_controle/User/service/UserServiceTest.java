@@ -3,6 +3,7 @@ package com.habito_controle.User.service;
 import com.habito_controle.Auth.service.VerificationCodeService;
 import com.habito_controle.Common.enums.VerificationCodeType;
 import com.habito_controle.Email.service.EmailService;
+import com.habito_controle.Enums.Codes;
 import com.habito_controle.Exceptions.EmailAlreadyExistsException;
 import com.habito_controle.User.dto.request.UserRegisterDto;
 import com.habito_controle.User.entity.User;
@@ -71,7 +72,7 @@ public class UserServiceTest {
             userService.registerUser(userRegisterDto);
         });
 
-        assertEquals("Já existe uma conta vinculada com esse e-mail.", exception.getMessage());
+        assertEquals(Codes.INVALID_ARGUMENTS_EMAILALREADYEXIST, exception.getCode());
 
         verify(userRepository, never()).save(any());
         verify(userRepository, times(1)).findByEmail(userRegisterDto.email());
