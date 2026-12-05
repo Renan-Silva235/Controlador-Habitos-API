@@ -62,7 +62,10 @@ public class UserServiceTest {
     void shouldRegisterUserFail(){
         UserRegisterDto userRegisterDto = new UserRegisterDto("re", "renan@email.com", "123");
 
-        when(userRepository.findByEmail(userRegisterDto.email())).thenReturn(Optional.of(new User()));
+        User existingUser = new User();
+        existingUser.setEmailVerified(true);
+
+        when(userRepository.findByEmail(userRegisterDto.email())).thenReturn(Optional.of(existingUser));
 
         EmailAlreadyExistsException exception = assertThrows(EmailAlreadyExistsException.class, () -> {
             userService.registerUser(userRegisterDto);
@@ -72,7 +75,6 @@ public class UserServiceTest {
 
         verify(userRepository, never()).save(any());
         verify(userRepository, times(1)).findByEmail(userRegisterDto.email());
-
     }
 
 }
