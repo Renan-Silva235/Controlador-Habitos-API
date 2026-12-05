@@ -9,6 +9,7 @@ import com.habito_controle.Common.enums.VerificationCodeType;
 import com.habito_controle.Device.entity.Device;
 import com.habito_controle.Device.repository.DeviceRepository;
 import com.habito_controle.Email.service.EmailService;
+import com.habito_controle.Enums.Codes;
 import com.habito_controle.Exceptions.ApiException;
 import com.habito_controle.Exceptions.BusinessException;
 import com.habito_controle.Exceptions.TooManyAttemptsException;
@@ -18,6 +19,7 @@ import com.habito_controle.Session.entity.Session;
 import com.habito_controle.Session.repository.SessionRepository;
 import com.habito_controle.User.entity.User;
 import com.habito_controle.User.repository.UserRepository;
+import org.aspectj.apache.bcel.classfile.Code;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -64,7 +66,7 @@ public class AuthService {
     @Transactional(noRollbackFor = ApiException.class)
     public void verifyEmail(VerifyEmailDto verifyEmailDto) {
         User user = userRepository.findByEmail(verifyEmailDto.email())
-                .orElseThrow(() -> new BusinessException("Código incorreto."));
+                .orElseThrow(() -> new BusinessException(Codes.INVALID_CODE));
 
         verificationCodeService.validateCode(user, VerificationCodeType.EMAIL_VERIFICATION, verifyEmailDto.code());
 
@@ -88,13 +90,13 @@ public class AuthService {
     @Transactional(noRollbackFor = ApiException.class)
     public LoginResponseDto login(LoginDto loginDto) {
         User user = userRepository.findByEmail(loginDto.email())
-                .orElseThrow(() -> new UnauthorizedException("E-mail ou senha incorretos."));
+                .orElseThrow(() -> new UnauthorizedException(Codes.UNAUTHORIZED_LOGIN));
 
         LocalDateTime now = LocalDateTime.now();
 
         if (user.getLockedUntil() != null) {
             if (user.getLockedUntil().isAfter(now)) {
-                throw new TooManyAttemptsException(TOO_MANY_ATTEMPTS_MESSAGE);
+                throw new TooManyAttemptsException(Codes.TOO_MANY_ATTEMPTS);
             }
             user.setLockedUntil(null);
             user.setLoginAttempts(0);
@@ -107,15 +109,15 @@ public class AuthService {
                 user.setLockedUntil(now.plusMinutes(LOCK_MINUTES));
                 user.setLoginAttempts(0);
                 userRepository.save(user);
-                throw new TooManyAttemptsException(TOO_MANY_ATTEMPTS_MESSAGE);
+                throw new TooManyAttemptsException(Codes.TOO_MANY_ATTEMPTS);
             }
 
             userRepository.save(user);
-            throw new UnauthorizedException("E-mail ou senha incorretos.");
+            throw new UnauthorizedException(Codes.UNAUTHORIZED_LOGIN);
         }
 
         if (!user.isEmailVerified()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Verifique seu e-mail antes de entrar.");
+            throw new ApiException(HttpStatus.FORBIDDEN, Codes.UNAUTHORIZED_LOGIN   );
         }
 
         user.setLoginAttempts(0);
@@ -142,37 +144,37 @@ public class AuthService {
         return new LoginResponseDto(accessToken, refreshToken);
     }
 
-    @Transactional(noRollbackFor = ApiException.class)
-    public LoginResponseDto refresh(RefreshTokenDto refreshTokenDto) {
-        String refreshToken = refreshTokenDto.refreshToken();
-
-        UUID userId = jwtService.validateRefreshToken(refreshToken)
-                .orElseThrow(() -> new UnauthorizedException(SESSION_EXPIRED_MESSAGE));
-
-        Session session = sessionRepository
-                .findByRefreshTokenHashAndActiveTrue(jwtService.hashToken(refreshToken))
-                .orElseThrow(() -> new UnauthorizedException(SESSION_EXPIRED_MESSAGE));
-
-        LocalDateTime now = LocalDateTime.now();
-
-        if (session.getExpiresAt().isBefore(now) || !session.getUser().getId().equals(userId)) {
-            session.setActive(false);
-            sessionRepository.save(session);
-            throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
-        }
-
-        User user = session.getUser();
-
-        String newAccessToken = jwtService.generateAccessToken(user);
-        String newRefreshToken = jwtService.generateRefreshToken(user);
-
-        session.setRefreshTokenHash(jwtService.hashToken(newRefreshToken));
-        session.setExpiresAt(now.plusDays(refreshExpirationDays));
-        session.setLastAccessAt(now);
-        sessionRepository.save(session);
-
-        return new LoginResponseDto(newAccessToken, newRefreshToken);
-    }
+//    @Transactional(noRollbackFor = ApiException.class)
+//    public LoginResponseDto refresh(RefreshTokenDto refreshTokenDto) {
+//        String refreshToken = refreshTokenDto.refreshToken();
+//
+//        UUID userId = jwtService.validateRefreshToken(refreshToken)
+//                .orElseThrow(() -> new UnauthorizedException(SESSION_EXPIRED_MESSAGE));
+//
+//        Session session = sessionRepository
+//                .findByRefreshTokenHashAndActiveTrue(jwtService.hashToken(refreshToken))
+//                .orElseThrow(() -> new UnauthorizedException(SESSION_EXPIRED_MESSAGE));
+//
+//        LocalDateTime now = LocalDateTime.now();
+//
+//        if (session.getExpiresAt().isBefore(now) || !session.getUser().getId().equals(userId)) {
+//            session.setActive(false);
+//            sessionRepository.save(session);
+//            throw new UnauthorizedException(SESSION_EXPIRED_MESSAGE);
+//        }
+//
+//        User user = session.getUser();
+//
+//        String newAccessToken = jwtService.generateAccessToken(user);
+//        String newRefreshToken = jwtService.generateRefreshToken(user);
+//
+//        session.setRefreshTokenHash(jwtService.hashToken(newRefreshToken));
+//        session.setExpiresAt(now.plusDays(refreshExpirationDays));
+//        session.setLastAccessAt(now);
+//        sessionRepository.save(session);
+//
+//        return new LoginResponseDto(newAccessToken, newRefreshToken);
+//    }
 
     @Transactional
     public void logout(RefreshTokenDto refreshTokenDto) {

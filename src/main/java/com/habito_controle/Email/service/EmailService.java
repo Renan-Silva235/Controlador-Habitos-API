@@ -1,5 +1,6 @@
 package com.habito_controle.Email.service;
 
+import com.habito_controle.Enums.Codes;
 import com.habito_controle.Exceptions.ApiException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,7 +29,9 @@ public class EmailService {
         try{
             mailSender.send(message);
         }catch (MailException error){
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Não foi possível enviar o email. Tente Novamente.");
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, Codes.INTERNAL_ERROR_EMAIL);
         }
     }
 }
+
+//"Não foi possível enviar o email. Tente Novamente."

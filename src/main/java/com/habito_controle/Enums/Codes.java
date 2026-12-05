@@ -1,0 +1,28 @@
+package com.habito_controle.Enums;
+
+public enum Codes {
+
+    // códigos dos campos de cadatro
+    INVALID_ARGUMENTS_NAME,
+    INVALID_ARGUMENTS_EMAIL,
+    INVALID_ARGUMENTS_EMAILALREADYEXIST,
+    INVALID_ARGUMENTS_PASSWORD,
+    REGISTER_SUCCESS,
+
+    //códigos de verificação de email
+    INVALID_CODE,
+    VALID_CODE,
+    EXPIRED_CODE,
+    TOO_MANY_ATTEMPTS,
+
+    //códigos de erros de campos obrigatórios
+    NAME_REQUIRED,
+    EMAIL_REQUIRED,
+    PASSWORD_REQUIRED,
+
+    UNAUTHORIZED_LOGIN,
+
+    //erros internos
+    INTERNAL_ERROR_EMAIL
+}
+

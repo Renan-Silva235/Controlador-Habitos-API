@@ -3,6 +3,7 @@ package com.habito_controle.User.service;
 import com.habito_controle.Auth.service.VerificationCodeService;
 import com.habito_controle.Common.enums.VerificationCodeType;
 import com.habito_controle.Email.service.EmailService;
+import com.habito_controle.Enums.Codes;
 import com.habito_controle.Exceptions.EmailAlreadyExistsException;
 import com.habito_controle.User.dto.request.UserRegisterDto;
 import com.habito_controle.User.entity.User;
@@ -62,17 +63,46 @@ public class UserServiceTest {
     void shouldRegisterUserFail(){
         UserRegisterDto userRegisterDto = new UserRegisterDto("re", "renan@email.com", "123");
 
-        when(userRepository.findByEmail(userRegisterDto.email())).thenReturn(Optional.of(new User()));
+        User existingUser = new User();
+        existingUser.setEmailVerified(true);
+
+        when(userRepository.findByEmail(userRegisterDto.email())).thenReturn(Optional.of(existingUser));
 
         EmailAlreadyExistsException exception = assertThrows(EmailAlreadyExistsException.class, () -> {
             userService.registerUser(userRegisterDto);
         });
 
-        assertEquals("Já existe uma conta vinculada com esse e-mail.", exception.getMessage());
+        assertEquals(Codes.INVALID_ARGUMENTS_EMAILALREADYEXIST, exception.getCode());
 
         verify(userRepository, never()).save(any());
         verify(userRepository, times(1)).findByEmail(userRegisterDto.email());
-
     }
 
+    @Test
+    @DisplayName("Deve atualizar nome e senha e reenviar código se o e-mail existir mas não estiver verificado.")
+    void shouldUpdateExistingUnverifiedUser() {
+        UserRegisterDto userRegisterDto = new UserRegisterDto("Renan Atualizado", "renan@email.com", "novaSenha123");
+
+        User existingUser = new User();
+        existingUser.setEmail("renan@email.com");
+        existingUser.setName("Renan Antigo");
+        existingUser.setPassword("hash_antiga");
+        existingUser.setEmailVerified(false);
+
+        when(userRepository.findByEmail(userRegisterDto.email())).thenReturn(Optional.of(existingUser));
+        when(passwordEncoder.encode(userRegisterDto.password())).thenReturn("hash_nova_senha_123");
+        when(verificationCodeService.generateCode(existingUser, VerificationCodeType.EMAIL_VERIFICATION)).thenReturn("654321");
+
+        userService.registerUser(userRegisterDto);
+
+        assertEquals("Renan Atualizado", existingUser.getName());
+        assertEquals("hash_nova_senha_123", existingUser.getPassword());
+        assertEquals("renan@email.com", existingUser.getEmail());
+
+        verify(userRepository, times(1)).findByEmail(userRegisterDto.email());
+        verify(passwordEncoder, times(1)).encode(userRegisterDto.password());
+        verify(userRepository, times(1)).save(existingUser);
+        verify(verificationCodeService, times(1)).generateCode(existingUser, VerificationCodeType.EMAIL_VERIFICATION);
+        verify(emailService, times(1)).sendVerificationCode("renan@email.com", "654321");
+    }
 }

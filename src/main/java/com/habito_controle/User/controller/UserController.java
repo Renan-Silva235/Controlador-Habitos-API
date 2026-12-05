@@ -1,5 +1,6 @@
 package com.habito_controle.User.controller;
 
+import com.habito_controle.Enums.Codes;
 import com.habito_controle.GenericDto.ApiResponse;
 import com.habito_controle.User.dto.request.UserRegisterDto;
 import com.habito_controle.User.service.UserService;
@@ -24,7 +25,7 @@ public class UserController {
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<Void>> register(@RequestBody @Valid UserRegisterDto userRegisterDto){
         userService.registerUser(userRegisterDto);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Usuário Cadastrado com Sucesso!"));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(Codes.REGISTER_SUCCESS));
     }
 }
 
