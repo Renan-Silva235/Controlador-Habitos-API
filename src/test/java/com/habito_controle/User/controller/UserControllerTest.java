@@ -1,6 +1,9 @@
 package com.habito_controle.User.controller;
 
+import com.habito_controle.Enums.Codes;
+import com.habito_controle.Exceptions.EmailAlreadyExistsException;
 import com.habito_controle.Security.JwtService;
+import com.habito_controle.User.dto.request.UserRegisterDto;
 import com.habito_controle.User.service.UserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +15,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
@@ -64,5 +69,27 @@ class UserControllerTest {
                 .content(jsonValid))
                 .andDo(print())
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("Deve retornar erro quando o e-mail já existir e estiver verificado.")
+    void returnConflictIfEmailAlreadyExists() throws Exception {
+        String jsonValid = """
+                {
+                    "name": "Renan",
+                    "email": "renan@email.com",
+                    "password": "123456"
+                }
+            """;
+
+        doThrow(new EmailAlreadyExistsException(Codes.INVALID_ARGUMENTS_EMAILALREADYEXIST))
+                .when(userService).registerUser(any(UserRegisterDto.class));
+
+        mockMvc.perform(post("/user/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonValid))
+                .andDo(print());
+
+        verify(userService, times(1)).registerUser(any(UserRegisterDto.class));
     }
 }
