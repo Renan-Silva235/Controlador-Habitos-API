@@ -19,13 +19,3 @@ public record UserRegisterDto(
         String password
 ) {}
 
-/*
-* "O campo nome é obrigatório."
-* "Nome deve ter no mínimo 3 caracteres e no máximo 100 caracteres."
-*
-* "Insira um e-mail válido."
-* "O campo email é obrigatório."
-*
-* "O campo Senha é obrigatório."
-* "O campo senha deve ter no mínimo 6 caracteres."
-* */

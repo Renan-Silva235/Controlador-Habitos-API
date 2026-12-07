@@ -1,0 +1,12 @@
+spring:
+  mail:
+    username: test@example.com
+    password: test-password
+
+mail:
+  from: test@example.com
+
+jwt:
+  secret: test-secret-key-with-at-least-32-characters-long
+  access-expiration-minutes: 15
+  refresh-expiration-days: 7

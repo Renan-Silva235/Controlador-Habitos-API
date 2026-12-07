@@ -15,4 +15,6 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     @Query("select u from User u where email = :email and emailVerified = true")
     Optional<User> findByEmailAndEmailVerified(@Param("email") String email);
+
+    boolean existsByEmail(String email);
 }
