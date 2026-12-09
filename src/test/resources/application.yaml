@@ -1,5 +1,7 @@
 spring:
   mail:
+    host: localhost
+    port: 3025
     username: test@example.com
     password: test-password
 
