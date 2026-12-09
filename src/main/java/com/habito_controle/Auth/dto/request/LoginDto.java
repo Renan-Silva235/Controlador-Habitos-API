@@ -5,17 +5,18 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record LoginDto(
-        @NotBlank(message = "O campo e-mail é obrigatório.")
-        @Email(message = "Insira um e-mail válido.")
+        @NotBlank()
+        @Email()
         String email,
 
-        @NotBlank(message = "O campo senha é obrigatório.")
+        @NotBlank()
+        @Size(min = 6)
         String password,
 
-        @NotBlank(message = "O campo nome do dispositivo é obrigatório.")
-        @Size(max = 100, message = "O nome do dispositivo deve ter no máximo 100 caracteres.")
+        @NotBlank()
+        @Size(max = 100)
         String deviceName,
 
-        @NotBlank(message = "O campo token de notificação é obrigatório.")
+        @NotBlank()
         String notificationToken
 ) {}

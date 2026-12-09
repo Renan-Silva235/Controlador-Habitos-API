@@ -41,10 +41,10 @@ public class AuthController {
         return ResponseEntity.ok(authService.login(loginDto));
     }
 
-//    @PostMapping("/refresh")
-//    public ResponseEntity<LoginResponseDto> refresh(@RequestBody @Valid RefreshTokenDto refreshTokenDto) {
-//        return ResponseEntity.ok(authService.refresh(refreshTokenDto));
-//    }
+    @PostMapping("/refresh")
+    public ResponseEntity<LoginResponseDto> refresh(@RequestBody @Valid RefreshTokenDto refreshTokenDto) {
+        return ResponseEntity.ok(authService.refresh(refreshTokenDto));
+    }
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(@RequestBody @Valid RefreshTokenDto refreshTokenDto) {

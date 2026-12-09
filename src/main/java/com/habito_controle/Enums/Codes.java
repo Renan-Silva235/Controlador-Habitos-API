@@ -21,8 +21,10 @@ public enum Codes {
     PASSWORD_REQUIRED,
 
     UNAUTHORIZED_LOGIN,
+    EMAIL_NOT_VERIFIED,
+    SESSION_EXPIRED,
 
     //erros internos
     INTERNAL_ERROR_EMAIL
-}
 
+}
