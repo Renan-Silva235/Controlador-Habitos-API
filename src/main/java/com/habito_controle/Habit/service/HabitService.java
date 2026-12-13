@@ -11,7 +11,9 @@ import com.habito_controle.User.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.habito_controle.Habit.enums.HabitSortOrder;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -39,5 +41,20 @@ public class HabitService {
                 habit.getCreatedAt(),
                 habit.isArchived()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<HabitResponseDto> list(UUID userId, String sortParam) {
+        HabitSortOrder sortOrder = HabitSortOrder.fromParam(sortParam);
+
+        return habitRepository.findByUser_IdAndArchivedFalse(userId, sortOrder.getSort())
+                .stream()
+                .map(habit -> new HabitResponseDto(
+                        habit.getId(),
+                        habit.getName(),
+                        habit.getCreatedAt(),
+                        habit.isArchived()
+                ))
+                .toList();
     }
 }
