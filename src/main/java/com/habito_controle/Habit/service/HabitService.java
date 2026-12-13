@@ -1,0 +1,43 @@
+package com.habito_controle.Habit.service;
+
+import com.habito_controle.Enums.Codes;
+import com.habito_controle.Exceptions.UnauthorizedException;
+import com.habito_controle.Habit.dto.request.CreateHabitDto;
+import com.habito_controle.Habit.dto.response.HabitResponseDto;
+import com.habito_controle.Habit.entity.Habit;
+import com.habito_controle.Habit.repository.HabitRepository;
+import com.habito_controle.User.entity.User;
+import com.habito_controle.User.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
+
+@Service
+public class HabitService {
+
+    @Autowired
+    private HabitRepository habitRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Transactional
+    public HabitResponseDto create(UUID userId, CreateHabitDto createHabitDto) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UnauthorizedException(Codes.UNAUTHORIZED_LOGIN));
+
+        Habit habit = new Habit();
+        habit.setUser(user);
+        habit.setName(createHabitDto.name().trim());
+        habitRepository.save(habit);
+
+        return new HabitResponseDto(
+                habit.getId(),
+                habit.getName(),
+                habit.getCreatedAt(),
+                habit.isArchived()
+        );
+    }
+}
