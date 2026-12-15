@@ -1,6 +1,7 @@
 package com.habito_controle.Habit.service;
 
 import com.habito_controle.Habit.dto.request.CreateHabitDto;
+import com.habito_controle.Habit.dto.request.UpdateHabitDto;
 import com.habito_controle.Habit.dto.response.HabitResponseDto;
 import com.habito_controle.Habit.entity.Habit;
 import com.habito_controle.Habit.enums.HabitSortOrder;
@@ -134,5 +135,34 @@ class HabitServiceTest {
         when(habitRepository.findByIdAndUser_Id(habitId, userId)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> habitService.findById(userId, habitId));
+    }
+
+    @Test
+    void update_shouldChangeNameAndSave_whenHabitBelongsToUser() {
+        UUID userId = UUID.randomUUID();
+        UUID habitId = UUID.randomUUID();
+
+        Habit habit = new Habit();
+        habit.setName("Nome antigo");
+
+        when(habitRepository.findByIdAndUser_Id(habitId, userId)).thenReturn(Optional.of(habit));
+
+        HabitResponseDto response = habitService.update(userId, habitId, new UpdateHabitDto("  Nome novo  "));
+
+        assertEquals("Nome novo", response.name());
+        verify(habitRepository).save(habit);
+    }
+
+    @Test
+    void update_shouldThrowNotFound_whenHabitDoesNotBelongToUserOrDoesNotExist() {
+        UUID userId = UUID.randomUUID();
+        UUID habitId = UUID.randomUUID();
+
+        when(habitRepository.findByIdAndUser_Id(habitId, userId)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> habitService.update(userId, habitId, new UpdateHabitDto("Nome novo")));
+
+        verify(habitRepository, never()).save(any(Habit.class));
     }
 }

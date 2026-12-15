@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PathVariable;
 import java.util.List;
 import java.util.UUID;
+import com.habito_controle.Habit.dto.request.UpdateHabitDto;
+import org.springframework.web.bind.annotation.PutMapping;
 
 @RestController
 @RequestMapping("/habits")
@@ -44,5 +46,13 @@ public class HabitController {
                                                      @PathVariable UUID id) {
         UUID userId = (UUID) authentication.getPrincipal();
         return ResponseEntity.ok(habitService.findById(userId, id));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<HabitResponseDto> update(Authentication authentication,
+                                                   @PathVariable UUID id,
+                                                   @RequestBody @Valid UpdateHabitDto updateHabitDto) {
+        UUID userId = (UUID) authentication.getPrincipal();
+        return ResponseEntity.ok(habitService.update(userId, id, updateHabitDto));
     }
 }
