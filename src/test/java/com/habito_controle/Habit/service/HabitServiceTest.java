@@ -3,6 +3,7 @@ package com.habito_controle.Habit.service;
 import com.habito_controle.Habit.dto.request.CreateHabitDto;
 import com.habito_controle.Habit.dto.response.HabitResponseDto;
 import com.habito_controle.Habit.entity.Habit;
+import com.habito_controle.Habit.enums.HabitSortOrder;
 import com.habito_controle.Habit.repository.HabitRepository;
 import com.habito_controle.User.entity.User;
 import com.habito_controle.User.repository.UserRepository;
@@ -11,7 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
+import com.habito_controle.Exceptions.ResourceNotFoundException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,7 +25,11 @@ import com.habito_controle.Exceptions.UnauthorizedException;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
+import org.springframework.data.domain.Sort;
 
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.eq;
 @ExtendWith(MockitoExtension.class)
 class HabitServiceTest {
 
@@ -62,5 +67,72 @@ class HabitServiceTest {
         assertThrows(UnauthorizedException.class, () -> habitService.create(userId, createHabitDto));
 
         verify(habitRepository, never()).save(any(Habit.class));
+    }
+
+    @Test
+    void list_shouldReturnMappedHabits_whenUserHasActiveHabits() {
+        UUID userId = UUID.randomUUID();
+
+        Habit habit = new Habit();
+        habit.setName("Redes sociais");
+
+        when(habitRepository.findByUser_IdAndArchivedFalse(eq(userId), any(Sort.class)))
+                .thenReturn(List.of(habit));
+
+        List<HabitResponseDto> response = habitService.list(userId, null);
+
+        assertEquals(1, response.size());
+        assertEquals("Redes sociais", response.get(0).name());
+        assertFalse(response.get(0).archived());
+    }
+
+    @Test
+    void list_shouldUseAlphabeticalSort_whenSortParamIsAz() {
+        UUID userId = UUID.randomUUID();
+
+        when(habitRepository.findByUser_IdAndArchivedFalse(eq(userId), any(Sort.class)))
+                .thenReturn(List.of());
+
+        habitService.list(userId, "az");
+
+        verify(habitRepository).findByUser_IdAndArchivedFalse(userId, HabitSortOrder.AZ.getSort());
+    }
+
+    @Test
+    void list_shouldUseRecentSort_whenSortParamIsNull() {
+        UUID userId = UUID.randomUUID();
+
+        when(habitRepository.findByUser_IdAndArchivedFalse(eq(userId), any(Sort.class)))
+                .thenReturn(List.of());
+
+        habitService.list(userId, null);
+
+        verify(habitRepository).findByUser_IdAndArchivedFalse(userId, HabitSortOrder.RECENT.getSort());
+    }
+
+    @Test
+    void findById_shouldReturnHabit_whenHabitBelongsToUser() {
+        UUID userId = UUID.randomUUID();
+        UUID habitId = UUID.randomUUID();
+
+        Habit habit = new Habit();
+        habit.setName("Redes sociais");
+
+        when(habitRepository.findByIdAndUser_Id(habitId, userId)).thenReturn(Optional.of(habit));
+
+        HabitResponseDto response = habitService.findById(userId, habitId);
+
+        assertEquals("Redes sociais", response.name());
+        assertFalse(response.archived());
+    }
+
+    @Test
+    void findById_shouldThrowNotFound_whenHabitDoesNotBelongToUserOrDoesNotExist() {
+        UUID userId = UUID.randomUUID();
+        UUID habitId = UUID.randomUUID();
+
+        when(habitRepository.findByIdAndUser_Id(habitId, userId)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> habitService.findById(userId, habitId));
     }
 }

@@ -14,10 +14,11 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-
+import java.util.UUID;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -55,6 +56,34 @@ class HabitIntegrationTest {
                   "notificationToken": "token-fcm"
                 }
                 """;
+
+        String loginResponse = mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        return JsonPath.read(loginResponse, "$.accessToken");
+    }
+
+    private String createUserAndGetAccessToken(String email) throws Exception {
+        User user = new User();
+        user.setName("Outro Usuario");
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode("123456"));
+        user.setEmailVerified(true);
+        userRepository.save(user);
+
+        String loginBody = """
+                {
+                  "email": "%s",
+                  "password": "123456",
+                  "deviceName": "Motorola Edge",
+                  "notificationToken": "token-fcm-2"
+                }
+                """.formatted(email);
 
         String loginResponse = mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -158,5 +187,158 @@ class HabitIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void list_shouldReturnUserHabits_inRecentOrderByDefault() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        for (String name : new String[]{"Primeiro", "Segundo"}) {
+            String body = """
+                    {
+                      "name": "%s"
+                    }
+                    """.formatted(name);
+
+            mockMvc.perform(post("/habits")
+                            .header("Authorization", "Bearer " + accessToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(get("/habits")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].name").value("Segundo"))
+                .andExpect(jsonPath("$[1].name").value("Primeiro"));
+    }
+
+    @Test
+    void list_shouldReturnHabitsInAlphabeticalOrder_whenSortIsAz() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        for (String name : new String[]{"Cigarro", "álcool", "Bebida"}) {
+            String body = """
+                    {
+                      "name": "%s"
+                    }
+                    """.formatted(name);
+
+            mockMvc.perform(post("/habits")
+                            .header("Authorization", "Bearer " + accessToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(get("/habits")
+                        .param("sort", "az")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("álcool"))
+                .andExpect(jsonPath("$[1].name").value("Bebida"))
+                .andExpect(jsonPath("$[2].name").value("Cigarro"));
+    }
+
+    @Test
+    void list_shouldReturnUnauthorized_whenAccessTokenIsMissing() throws Exception {
+        mockMvc.perform(get("/habits"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void list_shouldNotReturnHabitsFromOtherUsers() throws Exception {
+        String accessTokenA = loginAndGetAccessToken();
+        String accessTokenB = createUserAndGetAccessToken("outro@email.com");
+
+        String body = """
+                {
+                  "name": "Habito do A"
+                }
+                """;
+
+        mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessTokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/habits")
+                        .header("Authorization", "Bearer " + accessTokenB))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void findById_shouldReturnHabit_whenHabitBelongsToUser() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        String body = """
+                {
+                  "name": "Redes sociais"
+                }
+                """;
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(get("/habits/" + habitId)
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(habitId))
+                .andExpect(jsonPath("$.name").value("Redes sociais"))
+                .andExpect(jsonPath("$.archived").value(false));
+    }
+
+    @Test
+    void findById_shouldReturnNotFound_whenHabitBelongsToAnotherUser() throws Exception {
+        String accessTokenA = loginAndGetAccessToken();
+        String accessTokenB = createUserAndGetAccessToken("outro@email.com");
+
+        String body = """
+                {
+                  "name": "Habito do A"
+                }
+                """;
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessTokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(get("/habits/" + habitId)
+                        .header("Authorization", "Bearer " + accessTokenB))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void findById_shouldReturnNotFound_whenHabitDoesNotExist() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        mockMvc.perform(get("/habits/" + UUID.randomUUID())
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void findById_shouldReturnUnauthorized_whenAccessTokenIsMissing() throws Exception {
+        mockMvc.perform(get("/habits/" + UUID.randomUUID()))
+                .andExpect(status().isUnauthorized());
     }
 }

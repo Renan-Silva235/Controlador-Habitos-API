@@ -24,6 +24,9 @@ public enum Codes {
     EMAIL_NOT_VERIFIED,
     SESSION_EXPIRED,
 
+    //códigos de hábito
+    HABIT_NOT_FOUND,
+
     //erros internos
     INTERNAL_ERROR_EMAIL
 
