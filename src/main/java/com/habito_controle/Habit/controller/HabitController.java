@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-
+import org.springframework.web.bind.annotation.PathVariable;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,5 +37,12 @@ public class HabitController {
                                                        @RequestParam(name = "sort", required = false) String sort) {
         UUID userId = (UUID) authentication.getPrincipal();
         return ResponseEntity.ok(habitService.list(userId, sort));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<HabitResponseDto> findById(Authentication authentication,
+                                                     @PathVariable UUID id) {
+        UUID userId = (UUID) authentication.getPrincipal();
+        return ResponseEntity.ok(habitService.findById(userId, id));
     }
 }

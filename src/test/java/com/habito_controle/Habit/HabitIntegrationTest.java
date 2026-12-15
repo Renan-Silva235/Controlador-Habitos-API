@@ -14,7 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-
+import java.util.UUID;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -269,5 +269,76 @@ class HabitIntegrationTest {
                         .header("Authorization", "Bearer " + accessTokenB))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void findById_shouldReturnHabit_whenHabitBelongsToUser() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        String body = """
+                {
+                  "name": "Redes sociais"
+                }
+                """;
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(get("/habits/" + habitId)
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(habitId))
+                .andExpect(jsonPath("$.name").value("Redes sociais"))
+                .andExpect(jsonPath("$.archived").value(false));
+    }
+
+    @Test
+    void findById_shouldReturnNotFound_whenHabitBelongsToAnotherUser() throws Exception {
+        String accessTokenA = loginAndGetAccessToken();
+        String accessTokenB = createUserAndGetAccessToken("outro@email.com");
+
+        String body = """
+                {
+                  "name": "Habito do A"
+                }
+                """;
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessTokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(get("/habits/" + habitId)
+                        .header("Authorization", "Bearer " + accessTokenB))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void findById_shouldReturnNotFound_whenHabitDoesNotExist() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        mockMvc.perform(get("/habits/" + UUID.randomUUID())
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void findById_shouldReturnUnauthorized_whenAccessTokenIsMissing() throws Exception {
+        mockMvc.perform(get("/habits/" + UUID.randomUUID()))
+                .andExpect(status().isUnauthorized());
     }
 }

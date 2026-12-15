@@ -12,7 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.habito_controle.Habit.enums.HabitSortOrder;
-
+import com.habito_controle.Exceptions.ResourceNotFoundException;
 import java.util.List;
 import java.util.UUID;
 
@@ -56,5 +56,18 @@ public class HabitService {
                         habit.isArchived()
                 ))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public HabitResponseDto findById(UUID userId, UUID habitId) {
+        Habit habit = habitRepository.findByIdAndUser_Id(habitId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException(Codes.HABIT_NOT_FOUND));
+
+        return new HabitResponseDto(
+                habit.getId(),
+                habit.getName(),
+                habit.getCreatedAt(),
+                habit.isArchived()
+        );
     }
 }

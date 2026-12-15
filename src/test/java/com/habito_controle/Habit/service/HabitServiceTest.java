@@ -12,7 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
+import com.habito_controle.Exceptions.ResourceNotFoundException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -108,5 +108,31 @@ class HabitServiceTest {
         habitService.list(userId, null);
 
         verify(habitRepository).findByUser_IdAndArchivedFalse(userId, HabitSortOrder.RECENT.getSort());
+    }
+
+    @Test
+    void findById_shouldReturnHabit_whenHabitBelongsToUser() {
+        UUID userId = UUID.randomUUID();
+        UUID habitId = UUID.randomUUID();
+
+        Habit habit = new Habit();
+        habit.setName("Redes sociais");
+
+        when(habitRepository.findByIdAndUser_Id(habitId, userId)).thenReturn(Optional.of(habit));
+
+        HabitResponseDto response = habitService.findById(userId, habitId);
+
+        assertEquals("Redes sociais", response.name());
+        assertFalse(response.archived());
+    }
+
+    @Test
+    void findById_shouldThrowNotFound_whenHabitDoesNotBelongToUserOrDoesNotExist() {
+        UUID userId = UUID.randomUUID();
+        UUID habitId = UUID.randomUUID();
+
+        when(habitRepository.findByIdAndUser_Id(habitId, userId)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> habitService.findById(userId, habitId));
     }
 }
