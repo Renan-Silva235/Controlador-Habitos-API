@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -339,6 +340,136 @@ class HabitIntegrationTest {
     @Test
     void findById_shouldReturnUnauthorized_whenAccessTokenIsMissing() throws Exception {
         mockMvc.perform(get("/habits/" + UUID.randomUUID()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void update_shouldChangeNameOnly_whenRequestIsValid() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        String createBody = """
+                {
+                  "name": "Nome antigo"
+                }
+                """;
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        String createdAtFromDatabase = JsonPath.read(
+                mockMvc.perform(get("/habits/" + habitId)
+                                .header("Authorization", "Bearer " + accessToken))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(),
+                "$.createdAt");
+
+        String updateBody = """
+                {
+                  "name": "Nome novo"
+                }
+                """;
+
+        mockMvc.perform(put("/habits/" + habitId)
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(habitId))
+                .andExpect(jsonPath("$.name").value("Nome novo"))
+                .andExpect(jsonPath("$.createdAt").value(createdAtFromDatabase))
+                .andExpect(jsonPath("$.archived").value(false));
+    }
+
+    @Test
+    void update_shouldReturnNotFound_whenHabitBelongsToAnotherUser() throws Exception {
+        String accessTokenA = loginAndGetAccessToken();
+        String accessTokenB = createUserAndGetAccessToken("outro@email.com");
+
+        String createBody = """
+                {
+                  "name": "Habito do A"
+                }
+                """;
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessTokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        String updateBody = """
+                {
+                  "name": "Tentando editar"
+                }
+                """;
+
+        mockMvc.perform(put("/habits/" + habitId)
+                        .header("Authorization", "Bearer " + accessTokenB)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void update_shouldReturnBadRequest_whenNameIsBlank() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        String createBody = """
+                {
+                  "name": "Nome antigo"
+                }
+                """;
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        String updateBody = """
+                {
+                  "name": "   "
+                }
+                """;
+
+        mockMvc.perform(put("/habits/" + habitId)
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void update_shouldReturnUnauthorized_whenAccessTokenIsMissing() throws Exception {
+        String updateBody = """
+                {
+                  "name": "Nome novo"
+                }
+                """;
+
+        mockMvc.perform(put("/habits/" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody))
                 .andExpect(status().isUnauthorized());
     }
 }

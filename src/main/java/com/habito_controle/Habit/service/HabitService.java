@@ -15,6 +15,7 @@ import com.habito_controle.Habit.enums.HabitSortOrder;
 import com.habito_controle.Exceptions.ResourceNotFoundException;
 import java.util.List;
 import java.util.UUID;
+import com.habito_controle.Habit.dto.request.UpdateHabitDto;
 
 @Service
 public class HabitService {
@@ -62,6 +63,22 @@ public class HabitService {
     public HabitResponseDto findById(UUID userId, UUID habitId) {
         Habit habit = habitRepository.findByIdAndUser_Id(habitId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException(Codes.HABIT_NOT_FOUND));
+
+        return new HabitResponseDto(
+                habit.getId(),
+                habit.getName(),
+                habit.getCreatedAt(),
+                habit.isArchived()
+        );
+    }
+
+    @Transactional
+    public HabitResponseDto update(UUID userId, UUID habitId, UpdateHabitDto updateHabitDto) {
+        Habit habit = habitRepository.findByIdAndUser_Id(habitId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException(Codes.HABIT_NOT_FOUND));
+
+        habit.setName(updateHabitDto.name().trim());
+        habitRepository.save(habit);
 
         return new HabitResponseDto(
                 habit.getId(),
