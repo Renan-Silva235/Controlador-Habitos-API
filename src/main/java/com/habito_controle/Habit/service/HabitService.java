@@ -16,6 +16,9 @@ import com.habito_controle.Exceptions.ResourceNotFoundException;
 import java.util.List;
 import java.util.UUID;
 import com.habito_controle.Habit.dto.request.UpdateHabitDto;
+import java.time.LocalDateTime;
+import com.habito_controle.Habit.dto.response.ArchivedHabitResponseDto;
+import org.springframework.data.domain.Sort;
 
 @Service
 public class HabitService {
@@ -86,5 +89,56 @@ public class HabitService {
                 habit.getCreatedAt(),
                 habit.isArchived()
         );
+    }
+
+    @Transactional
+    public HabitResponseDto archive(UUID userId, UUID habitId) {
+        Habit habit = habitRepository.findByIdAndUser_Id(habitId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException(Codes.HABIT_NOT_FOUND));
+
+        if (!habit.isArchived()) {
+            habit.setArchived(true);
+            habit.setArchivedAt(LocalDateTime.now());
+            habitRepository.save(habit);
+        }
+
+        return new HabitResponseDto(
+                habit.getId(),
+                habit.getName(),
+                habit.getCreatedAt(),
+                habit.isArchived()
+        );
+    }
+
+    @Transactional
+    public HabitResponseDto restore(UUID userId, UUID habitId) {
+        Habit habit = habitRepository.findByIdAndUser_Id(habitId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException(Codes.HABIT_NOT_FOUND));
+
+        if (habit.isArchived()) {
+            habit.setArchived(false);
+            habit.setArchivedAt(null);
+            habitRepository.save(habit);
+        }
+
+        return new HabitResponseDto(
+                habit.getId(),
+                habit.getName(),
+                habit.getCreatedAt(),
+                habit.isArchived()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public List<ArchivedHabitResponseDto> listArchived(UUID userId) {
+        return habitRepository.findByUser_IdAndArchivedTrue(userId, Sort.by(Sort.Direction.DESC, "archivedAt"))
+                .stream()
+                .map(habit -> new ArchivedHabitResponseDto(
+                        habit.getId(),
+                        habit.getName(),
+                        habit.getCreatedAt(),
+                        habit.getArchivedAt()
+                ))
+                .toList();
     }
 }
