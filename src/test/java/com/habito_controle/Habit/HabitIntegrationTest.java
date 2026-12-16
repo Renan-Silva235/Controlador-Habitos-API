@@ -472,4 +472,231 @@ class HabitIntegrationTest {
                         .content(updateBody))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void archive_shouldArchiveHabitAndRemoveItFromList_whenHabitBelongsToUser() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        String createBody = """
+                {
+                  "name": "Redes sociais"
+                }
+                """;
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(post("/habits/" + habitId + "/archive")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(habitId))
+                .andExpect(jsonPath("$.archived").value(true));
+
+        mockMvc.perform(get("/habits")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void archive_shouldReturnNotFound_whenHabitBelongsToAnotherUser() throws Exception {
+        String accessTokenA = loginAndGetAccessToken();
+        String accessTokenB = createUserAndGetAccessToken("outro@email.com");
+
+        String createBody = """
+                {
+                  "name": "Habito do A"
+                }
+                """;
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessTokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(post("/habits/" + habitId + "/archive")
+                        .header("Authorization", "Bearer " + accessTokenB))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void archive_shouldReturnUnauthorized_whenAccessTokenIsMissing() throws Exception {
+        mockMvc.perform(post("/habits/" + UUID.randomUUID() + "/archive"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void restore_shouldRestoreHabitAndShowItInList_whenHabitIsArchived() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        String createBody = """
+                {
+                  "name": "Redes sociais"
+                }
+                """;
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(post("/habits/" + habitId + "/archive")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/habits")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(post("/habits/" + habitId + "/restore")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(habitId))
+                .andExpect(jsonPath("$.archived").value(false));
+
+        mockMvc.perform(get("/habits")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(habitId));
+    }
+
+    @Test
+    void restore_shouldReturnNotFound_whenHabitBelongsToAnotherUser() throws Exception {
+        String accessTokenA = loginAndGetAccessToken();
+        String accessTokenB = createUserAndGetAccessToken("outro@email.com");
+
+        String createBody = """
+                {
+                  "name": "Habito do A"
+                }
+                """;
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessTokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(post("/habits/" + habitId + "/archive")
+                        .header("Authorization", "Bearer " + accessTokenA))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/habits/" + habitId + "/restore")
+                        .header("Authorization", "Bearer " + accessTokenB))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void restore_shouldReturnUnauthorized_whenAccessTokenIsMissing() throws Exception {
+        mockMvc.perform(post("/habits/" + UUID.randomUUID() + "/restore"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void listArchived_shouldReturnOnlyArchivedHabits_mostRecentlyArchivedFirst() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        String[] ids = new String[3];
+        String[] names = {"Primeiro", "Segundo", "Ativo"};
+
+        for (int i = 0; i < names.length; i++) {
+            String body = """
+                    {
+                      "name": "%s"
+                    }
+                    """.formatted(names[i]);
+
+            String response = mockMvc.perform(post("/habits")
+                            .header("Authorization", "Bearer " + accessToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isCreated())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+
+            ids[i] = JsonPath.read(response, "$.id");
+        }
+
+        mockMvc.perform(post("/habits/" + ids[0] + "/archive")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/habits/" + ids[1] + "/archive")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/habits/archived")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].name").value("Segundo"))
+                .andExpect(jsonPath("$[1].name").value("Primeiro"))
+                .andExpect(jsonPath("$[0].archivedAt").isNotEmpty());
+    }
+
+    @Test
+    void listArchived_shouldNotReturnArchivedHabitsFromOtherUsers() throws Exception {
+        String accessTokenA = loginAndGetAccessToken();
+        String accessTokenB = createUserAndGetAccessToken("outro@email.com");
+
+        String createBody = """
+                {
+                  "name": "Habito do A"
+                }
+                """;
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessTokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(post("/habits/" + habitId + "/archive")
+                        .header("Authorization", "Bearer " + accessTokenA))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/habits/archived")
+                        .header("Authorization", "Bearer " + accessTokenB))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void listArchived_shouldReturnUnauthorized_whenAccessTokenIsMissing() throws Exception {
+        mockMvc.perform(get("/habits/archived"))
+                .andExpect(status().isUnauthorized());
+    }
 }

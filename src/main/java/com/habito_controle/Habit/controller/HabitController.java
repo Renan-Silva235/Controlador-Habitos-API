@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.UUID;
 import com.habito_controle.Habit.dto.request.UpdateHabitDto;
 import org.springframework.web.bind.annotation.PutMapping;
+import com.habito_controle.Habit.dto.response.ArchivedHabitResponseDto;
 
 @RestController
 @RequestMapping("/habits")
@@ -54,5 +55,25 @@ public class HabitController {
                                                    @RequestBody @Valid UpdateHabitDto updateHabitDto) {
         UUID userId = (UUID) authentication.getPrincipal();
         return ResponseEntity.ok(habitService.update(userId, id, updateHabitDto));
+    }
+
+    @PostMapping("/{id}/archive")
+    public ResponseEntity<HabitResponseDto> archive(Authentication authentication,
+                                                    @PathVariable UUID id) {
+        UUID userId = (UUID) authentication.getPrincipal();
+        return ResponseEntity.ok(habitService.archive(userId, id));
+    }
+
+    @PostMapping("/{id}/restore")
+    public ResponseEntity<HabitResponseDto> restore(Authentication authentication,
+                                                    @PathVariable UUID id) {
+        UUID userId = (UUID) authentication.getPrincipal();
+        return ResponseEntity.ok(habitService.restore(userId, id));
+    }
+
+    @GetMapping("/archived")
+    public ResponseEntity<List<ArchivedHabitResponseDto>> listArchived(Authentication authentication) {
+        UUID userId = (UUID) authentication.getPrincipal();
+        return ResponseEntity.ok(habitService.listArchived(userId));
     }
 }

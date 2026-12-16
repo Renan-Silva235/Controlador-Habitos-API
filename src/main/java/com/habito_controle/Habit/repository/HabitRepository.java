@@ -12,5 +12,7 @@ public interface HabitRepository extends JpaRepository<Habit, UUID> {
 
     List<Habit> findByUser_IdAndArchivedFalse(UUID userId, Sort sort);
 
+    List<Habit> findByUser_IdAndArchivedTrue(UUID userId, Sort sort);
+
     Optional<Habit> findByIdAndUser_Id(UUID id, UUID userId);
 }
