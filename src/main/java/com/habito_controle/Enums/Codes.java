@@ -27,6 +27,13 @@ public enum Codes {
     //códigos de hábito
     HABIT_NOT_FOUND,
 
+    //códigos de registro diário
+    DAILY_LOG_NOT_FOUND,
+    DAILY_LOG_ALREADY_EXISTS,
+    DAILY_LOG_FUTURE_DATE,
+    DAILY_LOG_BEFORE_HABIT_CREATION,
+    HABIT_ARCHIVED,
+
     //erros internos
     INTERNAL_ERROR_EMAIL
 

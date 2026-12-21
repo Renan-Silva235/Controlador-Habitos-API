@@ -1,7 +1,4 @@
-ALTER TABLE RegistrosDiarios
-    ADD CONSTRAINT uq_registros_habito_data UNIQUE (habito_id, data);
-
-ALTER TABLE RegistrosDiarios
+ALTER TABLE registros_diarios
     ADD CONSTRAINT ck_registros_status
         CHECK (status IN ('TRANQUILO', 'DIFICULDADE', 'RECAIDA'));
 
