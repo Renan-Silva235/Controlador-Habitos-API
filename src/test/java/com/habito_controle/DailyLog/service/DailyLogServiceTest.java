@@ -21,7 +21,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
-
+import java.time.YearMonth;
+import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -204,5 +205,65 @@ class DailyLogServiceTest {
                 new UpdateDailyLogDto(DailyLogStatus.RECAIDA)));
 
         verify(dailyLogRepository, never()).save(any(DailyLog.class));
+    }
+
+    @Test
+    void listByMonth_shouldReturnMappedLogs_whenHabitBelongsToUser() {
+        UUID userId = UUID.randomUUID();
+        UUID habitId = UUID.randomUUID();
+        Habit habit = createHabit(LocalDateTime.now().minusDays(40));
+        YearMonth month = YearMonth.of(2026, 12);
+
+        DailyLog dailyLog = new DailyLog();
+        dailyLog.setDate(LocalDate.of(2026, 12, 10));
+        dailyLog.setStatus(DailyLogStatus.DIFICULDADE);
+
+        when(habitRepository.findByIdAndUser_Id(habitId, userId)).thenReturn(Optional.of(habit));
+        when(dailyLogRepository.findByHabit_IdAndDateBetweenOrderByDateAsc(
+                habitId, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
+                .thenReturn(List.of(dailyLog));
+
+        List<DailyLogResponseDto> response = dailyLogService.listByMonth(userId, habitId, month);
+
+        assertEquals(1, response.size());
+        assertEquals(LocalDate.of(2026, 12, 10), response.get(0).date());
+        assertEquals(DailyLogStatus.DIFICULDADE, response.get(0).status());
+    }
+
+    @Test
+    void listByMonth_shouldThrowNotFound_whenHabitDoesNotBelongToUserOrDoesNotExist() {
+        UUID userId = UUID.randomUUID();
+        UUID habitId = UUID.randomUUID();
+
+        when(habitRepository.findByIdAndUser_Id(habitId, userId)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> dailyLogService.listByMonth(userId, habitId, YearMonth.of(2026, 12)));
+
+        verify(dailyLogRepository, never())
+                .findByHabit_IdAndDateBetweenOrderByDateAsc(any(), any(), any());
+    }
+
+    @Test
+    void listByMonth_shouldReturnLogs_whenHabitIsArchived() {
+        UUID userId = UUID.randomUUID();
+        UUID habitId = UUID.randomUUID();
+        Habit habit = createHabit(LocalDateTime.now().minusDays(40));
+        habit.setArchived(true);
+        YearMonth month = YearMonth.of(2026, 12);
+
+        DailyLog dailyLog = new DailyLog();
+        dailyLog.setDate(LocalDate.of(2026, 12, 5));
+        dailyLog.setStatus(DailyLogStatus.TRANQUILO);
+
+        when(habitRepository.findByIdAndUser_Id(habitId, userId)).thenReturn(Optional.of(habit));
+        when(dailyLogRepository.findByHabit_IdAndDateBetweenOrderByDateAsc(
+                habitId, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
+                .thenReturn(List.of(dailyLog));
+
+        List<DailyLogResponseDto> response = dailyLogService.listByMonth(userId, habitId, month);
+
+        assertEquals(1, response.size());
+        assertEquals(DailyLogStatus.TRANQUILO, response.get(0).status());
     }
 }

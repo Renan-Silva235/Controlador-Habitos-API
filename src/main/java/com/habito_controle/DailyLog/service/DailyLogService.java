@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.habito_controle.DailyLog.dto.request.UpdateDailyLogDto;
 import java.time.LocalDate;
 import java.util.UUID;
+import java.time.YearMonth;
+import java.util.List;
 
 @Service
 public class DailyLogService {
@@ -83,5 +85,21 @@ public class DailyLogService {
                 dailyLog.getDate(),
                 dailyLog.getStatus()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<DailyLogResponseDto> listByMonth(UUID userId, UUID habitId, YearMonth month) {
+        habitRepository.findByIdAndUser_Id(habitId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException(Codes.HABIT_NOT_FOUND));
+
+        return dailyLogRepository
+                .findByHabit_IdAndDateBetweenOrderByDateAsc(habitId, month.atDay(1), month.atEndOfMonth())
+                .stream()
+                .map(dailyLog -> new DailyLogResponseDto(
+                        dailyLog.getId(),
+                        dailyLog.getDate(),
+                        dailyLog.getStatus()
+                ))
+                .toList();
     }
 }

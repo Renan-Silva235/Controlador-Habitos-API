@@ -16,7 +16,12 @@ import org.springframework.web.bind.annotation.RestController;
 import com.habito_controle.DailyLog.dto.request.UpdateDailyLogDto;
 import org.springframework.web.bind.annotation.PutMapping;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
+import java.time.YearMonth;
+import java.util.List;
 @RestController
 @RequestMapping("/habits/{habitId}/logs")
 public class DailyLogController {
@@ -40,5 +45,14 @@ public class DailyLogController {
                                                       @RequestBody @Valid UpdateDailyLogDto updateDailyLogDto) {
         UUID userId = (UUID) authentication.getPrincipal();
         return ResponseEntity.ok(dailyLogService.update(userId, habitId, logId, updateDailyLogDto));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<DailyLogResponseDto>> listByMonth(Authentication authentication,
+                                                                 @PathVariable UUID habitId,
+                                                                 @RequestParam(name = "month")
+                                                                 @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
+        UUID userId = (UUID) authentication.getPrincipal();
+        return ResponseEntity.ok(dailyLogService.listByMonth(userId, habitId, month));
     }
 }

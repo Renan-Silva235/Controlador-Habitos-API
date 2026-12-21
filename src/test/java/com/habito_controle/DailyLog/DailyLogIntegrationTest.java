@@ -22,6 +22,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import java.time.YearMonth;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -377,5 +380,67 @@ class DailyLogIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateBody))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void listByMonth_shouldReturnOnlyLogsFromRequestedMonth_inDateOrder() throws Exception {
+        String accessToken = createUserAndGetAccessToken("renan@email.com");
+        String habitId = createHabitAndGetId(accessToken);
+
+        LocalDate today = LocalDate.now();
+
+        mockMvc.perform(post("/habits/" + habitId + "/logs")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "date": "%s",
+                                  "status": "TRANQUILO"
+                                }
+                                """.formatted(today)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/habits/" + habitId + "/logs")
+                        .param("month", YearMonth.from(today).toString())
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].date").value(today.toString()))
+                .andExpect(jsonPath("$[0].status").value("TRANQUILO"));
+
+        mockMvc.perform(get("/habits/" + habitId + "/logs")
+                        .param("month", YearMonth.from(today).minusMonths(1).toString())
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void listByMonth_shouldReturnNotFound_whenHabitBelongsToAnotherUser() throws Exception {
+        String accessTokenA = createUserAndGetAccessToken("renan@email.com");
+        String accessTokenB = createUserAndGetAccessToken("outro@email.com");
+        String habitId = createHabitAndGetId(accessTokenA);
+
+        mockMvc.perform(get("/habits/" + habitId + "/logs")
+                        .param("month", YearMonth.now().toString())
+                        .header("Authorization", "Bearer " + accessTokenB))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listByMonth_shouldReturnUnauthorized_whenAccessTokenIsMissing() throws Exception {
+        mockMvc.perform(get("/habits/" + UUID.randomUUID() + "/logs")
+                        .param("month", YearMonth.now().toString()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void listByMonth_shouldReturnBadRequest_whenMonthIsMissing() throws Exception {
+        String accessToken = createUserAndGetAccessToken("renan@email.com");
+        String habitId = createHabitAndGetId(accessToken);
+
+        mockMvc.perform(get("/habits/" + habitId + "/logs")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isBadRequest());
     }
 }
