@@ -34,6 +34,9 @@ public enum Codes {
     DAILY_LOG_BEFORE_HABIT_CREATION,
     HABIT_ARCHIVED,
 
+    //códigos de estatísticas
+    STATISTICS_MONTH_OUT_OF_RANGE,
+
     //erros internos
     INTERNAL_ERROR_EMAIL
 
