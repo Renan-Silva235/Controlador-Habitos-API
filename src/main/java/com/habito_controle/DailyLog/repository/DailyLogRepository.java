@@ -15,4 +15,6 @@ public interface DailyLogRepository extends JpaRepository<DailyLog, UUID> {
     Optional<DailyLog> findByIdAndHabit_Id(UUID id, UUID habitId);
 
     List<DailyLog> findByHabit_IdAndDateBetweenOrderByDateAsc(UUID habitId, LocalDate start, LocalDate end);
+
+    List<DailyLog> findByHabit_IdOrderByDateAsc(UUID habitId);
 }
