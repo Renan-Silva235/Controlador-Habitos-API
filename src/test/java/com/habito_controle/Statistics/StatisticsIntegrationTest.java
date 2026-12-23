@@ -199,4 +199,46 @@ class StatisticsIntegrationTest {
                         .param("month", YearMonth.now().toString()))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void monthly_shouldReturnCurrentMonthWithCounts_whenHabitIsNew() throws Exception {
+        String accessToken = createUserAndGetAccessToken("renan@email.com");
+        String habitId = createHabitAndGetId(accessToken);
+
+        mockMvc.perform(post("/habits/" + habitId + "/logs")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "date": "%s",
+                                  "status": "RECAIDA"
+                                }
+                                """.formatted(LocalDate.now())))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/habits/" + habitId + "/statistics/monthly")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].month").value(YearMonth.now().toString()))
+                .andExpect(jsonPath("$[0].relapseCount").value(1))
+                .andExpect(jsonPath("$[0].calmCount").value(0));
+    }
+
+    @Test
+    void monthly_shouldReturnNotFound_whenHabitBelongsToAnotherUser() throws Exception {
+        String accessTokenA = createUserAndGetAccessToken("renan@email.com");
+        String accessTokenB = createUserAndGetAccessToken("outro@email.com");
+        String habitId = createHabitAndGetId(accessTokenA);
+
+        mockMvc.perform(get("/habits/" + habitId + "/statistics/monthly")
+                        .header("Authorization", "Bearer " + accessTokenB))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void monthly_shouldReturnUnauthorized_whenAccessTokenIsMissing() throws Exception {
+        mockMvc.perform(get("/habits/" + UUID.randomUUID() + "/statistics/monthly"))
+                .andExpect(status().isUnauthorized());
+    }
 }
