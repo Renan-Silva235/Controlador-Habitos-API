@@ -1,5 +1,6 @@
 package com.habito_controle.Habit.service;
 
+import com.habito_controle.DailyLog.repository.DailyLogRepository;
 import com.habito_controle.Habit.dto.request.CreateHabitDto;
 import com.habito_controle.Habit.dto.request.UpdateHabitDto;
 import com.habito_controle.Habit.dto.response.ArchivedHabitResponseDto;
@@ -17,7 +18,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.habito_controle.Exceptions.ResourceNotFoundException;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.test.util.ReflectionTestUtils;
+import com.habito_controle.DailyLog.entity.DailyLog;
+import com.habito_controle.DailyLog.enums.DailyLogStatus;
 
+import java.time.LocalDate;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
@@ -46,6 +52,9 @@ class HabitServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private DailyLogRepository dailyLogRepository;
 
     @InjectMocks
     private HabitService habitService;
@@ -295,5 +304,99 @@ class HabitServiceTest {
         List<ArchivedHabitResponseDto> response = habitService.listArchived(userId);
 
         assertTrue(response.isEmpty());
+    }
+
+    @Test
+    void findById_shouldReturnZeroStreaksAndNullLastLogStatus_whenHabitHasNoLogs() {
+        UUID userId = UUID.randomUUID();
+        UUID habitId = UUID.randomUUID();
+
+        Habit habit = new Habit();
+        habit.setName("Redes sociais");
+        ReflectionTestUtils.setField(habit, "id", habitId);
+
+        when(habitRepository.findByIdAndUser_Id(habitId, userId)).thenReturn(Optional.of(habit));
+        when(dailyLogRepository.findByHabit_IdOrderByDateAsc(habitId)).thenReturn(List.of());
+
+        HabitResponseDto response = habitService.findById(userId, habitId);
+
+        assertEquals(0, response.currentStreak());
+        assertEquals(0, response.longestStreak());
+        assertNull(response.lastLogStatus());
+    }
+
+    @Test
+    void findById_shouldReturnStreaksAndLastLogStatus_whenLastLogIsRelapse() {
+        UUID userId = UUID.randomUUID();
+        UUID habitId = UUID.randomUUID();
+
+        Habit habit = new Habit();
+        habit.setName("Redes sociais");
+        ReflectionTestUtils.setField(habit, "id", habitId);
+
+        List<DailyLog> logs = List.of(
+                createDailyLog(LocalDate.of(2026, 12, 1), DailyLogStatus.TRANQUILO),
+                createDailyLog(LocalDate.of(2026, 12, 2), DailyLogStatus.DIFICULDADE),
+                createDailyLog(LocalDate.of(2026, 12, 3), DailyLogStatus.TRANQUILO),
+                createDailyLog(LocalDate.of(2026, 12, 4), DailyLogStatus.RECAIDA)
+        );
+
+        when(habitRepository.findByIdAndUser_Id(habitId, userId)).thenReturn(Optional.of(habit));
+        when(dailyLogRepository.findByHabit_IdOrderByDateAsc(habitId)).thenReturn(logs);
+
+        HabitResponseDto response = habitService.findById(userId, habitId);
+
+        assertEquals(0, response.currentStreak());
+        assertEquals(3, response.longestStreak());
+        assertEquals(DailyLogStatus.RECAIDA, response.lastLogStatus());
+    }
+
+    private DailyLog createDailyLog(LocalDate date, DailyLogStatus status) {
+        DailyLog dailyLog = new DailyLog();
+        dailyLog.setDate(date);
+        dailyLog.setStatus(status);
+        return dailyLog;
+    }
+
+    @Test
+    void list_shouldCalculateStreaksPerHabitWithSingleLogsQuery_whenUserHasSeveralHabits() {
+        UUID userId = UUID.randomUUID();
+        UUID habitIdA = UUID.randomUUID();
+        UUID habitIdB = UUID.randomUUID();
+
+        Habit habitA = new Habit();
+        habitA.setName("Redes sociais");
+        ReflectionTestUtils.setField(habitA, "id", habitIdA);
+
+        Habit habitB = new Habit();
+        habitB.setName("Cigarro");
+        ReflectionTestUtils.setField(habitB, "id", habitIdB);
+
+        DailyLog logA1 = createDailyLog(LocalDate.of(2026, 12, 1), DailyLogStatus.TRANQUILO);
+        logA1.setHabit(habitA);
+        DailyLog logA2 = createDailyLog(LocalDate.of(2026, 12, 2), DailyLogStatus.TRANQUILO);
+        logA2.setHabit(habitA);
+
+        when(habitRepository.findByUser_IdAndArchivedFalse(eq(userId), any(Sort.class)))
+                .thenReturn(List.of(habitA, habitB));
+        when(dailyLogRepository.findByHabit_IdInOrderByDateAsc(List.of(habitIdA, habitIdB)))
+                .thenReturn(List.of(logA1, logA2));
+
+        List<HabitResponseDto> response = habitService.list(userId, null);
+
+        assertEquals(2, response.size());
+
+        assertEquals("Redes sociais", response.get(0).name());
+        assertEquals(2, response.get(0).currentStreak());
+        assertEquals(2, response.get(0).longestStreak());
+        assertEquals(DailyLogStatus.TRANQUILO, response.get(0).lastLogStatus());
+
+        assertEquals("Cigarro", response.get(1).name());
+        assertEquals(0, response.get(1).currentStreak());
+        assertEquals(0, response.get(1).longestStreak());
+        assertNull(response.get(1).lastLogStatus());
+
+        verify(dailyLogRepository).findByHabit_IdInOrderByDateAsc(List.of(habitIdA, habitIdB));
+        verify(dailyLogRepository, never()).findByHabit_IdOrderByDateAsc(any());
     }
 }

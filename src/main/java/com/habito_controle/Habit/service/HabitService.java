@@ -1,24 +1,31 @@
 package com.habito_controle.Habit.service;
 
+import com.habito_controle.DailyLog.entity.DailyLog;
+import com.habito_controle.DailyLog.enums.DailyLogStatus;
+import com.habito_controle.DailyLog.repository.DailyLogRepository;
 import com.habito_controle.Enums.Codes;
+import com.habito_controle.Exceptions.ResourceNotFoundException;
 import com.habito_controle.Exceptions.UnauthorizedException;
 import com.habito_controle.Habit.dto.request.CreateHabitDto;
+import com.habito_controle.Habit.dto.request.UpdateHabitDto;
+import com.habito_controle.Habit.dto.response.ArchivedHabitResponseDto;
 import com.habito_controle.Habit.dto.response.HabitResponseDto;
 import com.habito_controle.Habit.entity.Habit;
+import com.habito_controle.Habit.enums.HabitSortOrder;
 import com.habito_controle.Habit.repository.HabitRepository;
+import com.habito_controle.Statistics.calculator.StreakCalculator;
 import com.habito_controle.User.entity.User;
 import com.habito_controle.User.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.habito_controle.Habit.enums.HabitSortOrder;
-import com.habito_controle.Exceptions.ResourceNotFoundException;
-import java.util.List;
-import java.util.UUID;
-import com.habito_controle.Habit.dto.request.UpdateHabitDto;
+
 import java.time.LocalDateTime;
-import com.habito_controle.Habit.dto.response.ArchivedHabitResponseDto;
-import org.springframework.data.domain.Sort;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class HabitService {
@@ -28,6 +35,9 @@ public class HabitService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private DailyLogRepository dailyLogRepository;
 
     @Transactional
     public HabitResponseDto create(UUID userId, CreateHabitDto createHabitDto) {
@@ -39,26 +49,28 @@ public class HabitService {
         habit.setName(createHabitDto.name().trim());
         habitRepository.save(habit);
 
-        return new HabitResponseDto(
-                habit.getId(),
-                habit.getName(),
-                habit.getCreatedAt(),
-                habit.isArchived()
-        );
+        return toResponse(habit, List.of());
     }
 
     @Transactional(readOnly = true)
     public List<HabitResponseDto> list(UUID userId, String sortParam) {
         HabitSortOrder sortOrder = HabitSortOrder.fromParam(sortParam);
 
-        return habitRepository.findByUser_IdAndArchivedFalse(userId, sortOrder.getSort())
+        List<Habit> habits = habitRepository.findByUser_IdAndArchivedFalse(userId, sortOrder.getSort());
+
+        if (habits.isEmpty()) {
+            return List.of();
+        }
+
+        List<UUID> habitIds = habits.stream().map(Habit::getId).toList();
+
+        Map<UUID, List<DailyLog>> logsByHabit = dailyLogRepository
+                .findByHabit_IdInOrderByDateAsc(habitIds)
                 .stream()
-                .map(habit -> new HabitResponseDto(
-                        habit.getId(),
-                        habit.getName(),
-                        habit.getCreatedAt(),
-                        habit.isArchived()
-                ))
+                .collect(Collectors.groupingBy(log -> log.getHabit().getId()));
+
+        return habits.stream()
+                .map(habit -> toResponse(habit, logsByHabit.getOrDefault(habit.getId(), List.of())))
                 .toList();
     }
 
@@ -67,12 +79,7 @@ public class HabitService {
         Habit habit = habitRepository.findByIdAndUser_Id(habitId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException(Codes.HABIT_NOT_FOUND));
 
-        return new HabitResponseDto(
-                habit.getId(),
-                habit.getName(),
-                habit.getCreatedAt(),
-                habit.isArchived()
-        );
+        return toResponseWithLogs(habit);
     }
 
     @Transactional
@@ -83,12 +90,7 @@ public class HabitService {
         habit.setName(updateHabitDto.name().trim());
         habitRepository.save(habit);
 
-        return new HabitResponseDto(
-                habit.getId(),
-                habit.getName(),
-                habit.getCreatedAt(),
-                habit.isArchived()
-        );
+        return toResponseWithLogs(habit);
     }
 
     @Transactional
@@ -102,12 +104,7 @@ public class HabitService {
             habitRepository.save(habit);
         }
 
-        return new HabitResponseDto(
-                habit.getId(),
-                habit.getName(),
-                habit.getCreatedAt(),
-                habit.isArchived()
-        );
+        return toResponseWithLogs(habit);
     }
 
     @Transactional
@@ -121,12 +118,7 @@ public class HabitService {
             habitRepository.save(habit);
         }
 
-        return new HabitResponseDto(
-                habit.getId(),
-                habit.getName(),
-                habit.getCreatedAt(),
-                habit.isArchived()
-        );
+        return toResponseWithLogs(habit);
     }
 
     @Transactional(readOnly = true)
@@ -142,4 +134,25 @@ public class HabitService {
                 .toList();
     }
 
+    private HabitResponseDto toResponseWithLogs(Habit habit) {
+        return toResponse(habit, dailyLogRepository.findByHabit_IdOrderByDateAsc(habit.getId()));
+    }
+
+    private HabitResponseDto toResponse(Habit habit, List<DailyLog> logsOrderedByDate) {
+        List<DailyLogStatus> statuses = logsOrderedByDate.stream()
+                .map(DailyLog::getStatus)
+                .toList();
+
+        DailyLogStatus lastLogStatus = statuses.isEmpty() ? null : statuses.get(statuses.size() - 1);
+
+        return new HabitResponseDto(
+                habit.getId(),
+                habit.getName(),
+                habit.getCreatedAt(),
+                habit.isArchived(),
+                StreakCalculator.currentStreak(statuses),
+                StreakCalculator.longestStreak(statuses),
+                lastLogStatus
+        );
+    }
 }
