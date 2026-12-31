@@ -20,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import java.time.LocalDate;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -698,5 +699,191 @@ class HabitIntegrationTest {
     void listArchived_shouldReturnUnauthorized_whenAccessTokenIsMissing() throws Exception {
         mockMvc.perform(get("/habits/archived"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void list_shouldReturnStreaksAndLastLogStatus_whenHabitHasLogs() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Redes sociais"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(post("/habits/" + habitId + "/logs")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "date": "%s",
+                                  "status": "DIFICULDADE"
+                                }
+                                """.formatted(LocalDate.now())))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/habits")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].currentStreak").value(1))
+                .andExpect(jsonPath("$[0].longestStreak").value(1))
+                .andExpect(jsonPath("$[0].lastLogStatus").value("DIFICULDADE"));
+    }
+
+    @Test
+    void list_shouldReturnZeroStreaksAndNullLastLogStatus_whenHabitHasNoLogs() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Redes sociais"
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/habits")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].currentStreak").value(0))
+                .andExpect(jsonPath("$[0].longestStreak").value(0))
+                .andExpect(jsonPath("$[0].lastLogStatus").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void list_shouldCalculateStreaksSeparatelyPerHabit_whenUserHasSeveralHabits() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        String[] names = {"Primeiro", "Segundo"};
+        String[] statuses = {"RECAIDA", "TRANQUILO"};
+
+        for (int i = 0; i < names.length; i++) {
+            String createResponse = mockMvc.perform(post("/habits")
+                            .header("Authorization", "Bearer " + accessToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {
+                                      "name": "%s"
+                                    }
+                                    """.formatted(names[i])))
+                    .andExpect(status().isCreated())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+
+            String habitId = JsonPath.read(createResponse, "$.id");
+
+            mockMvc.perform(post("/habits/" + habitId + "/logs")
+                            .header("Authorization", "Bearer " + accessToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {
+                                      "date": "%s",
+                                      "status": "%s"
+                                    }
+                                    """.formatted(LocalDate.now(), statuses[i])))
+                    .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(get("/habits")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].name").value("Segundo"))
+                .andExpect(jsonPath("$[0].currentStreak").value(1))
+                .andExpect(jsonPath("$[0].longestStreak").value(1))
+                .andExpect(jsonPath("$[0].lastLogStatus").value("TRANQUILO"))
+                .andExpect(jsonPath("$[1].name").value("Primeiro"))
+                .andExpect(jsonPath("$[1].currentStreak").value(0))
+                .andExpect(jsonPath("$[1].longestStreak").value(0))
+                .andExpect(jsonPath("$[1].lastLogStatus").value("RECAIDA"));
+    }
+
+    @Test
+    void listArchived_shouldReturnLongestStreakAndRelapseCount_whenArchivedHabitHasLogs() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Redes sociais"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(post("/habits/" + habitId + "/logs")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "date": "%s",
+                                  "status": "RECAIDA"
+                                }
+                                """.formatted(LocalDate.now())))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/habits/" + habitId + "/archive")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/habits/archived")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(habitId))
+                .andExpect(jsonPath("$[0].archivedAt").isNotEmpty())
+                .andExpect(jsonPath("$[0].longestStreak").value(0))
+                .andExpect(jsonPath("$[0].relapseCount").value(1));
+    }
+
+    @Test
+    void listArchived_shouldReturnZeroStreakAndRelapses_whenArchivedHabitHasNoLogs() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Redes sociais"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(post("/habits/" + habitId + "/archive")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/habits/archived")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].longestStreak").value(0))
+                .andExpect(jsonPath("$[0].relapseCount").value(0));
     }
 }

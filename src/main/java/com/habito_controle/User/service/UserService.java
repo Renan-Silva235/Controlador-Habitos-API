@@ -5,14 +5,18 @@ import com.habito_controle.Common.enums.VerificationCodeType;
 import com.habito_controle.Email.service.EmailService;
 import com.habito_controle.Enums.Codes;
 import com.habito_controle.Exceptions.EmailAlreadyExistsException;
+import com.habito_controle.Exceptions.UnauthorizedException;
 import com.habito_controle.User.dto.request.UserRegisterDto;
+import com.habito_controle.User.dto.response.UserResponseDto;
 import com.habito_controle.User.entity.User;
 import com.habito_controle.User.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class UserService {
@@ -52,5 +56,12 @@ public class UserService {
         String code = verificationCodeService.generateCode(user, VerificationCodeType.EMAIL_VERIFICATION);
         emailService.sendVerificationCode(user.getEmail(), code);
     }
-}
 
+    @Transactional(readOnly = true)
+    public UserResponseDto getMe(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UnauthorizedException(Codes.UNAUTHORIZED_LOGIN));
+
+        return new UserResponseDto(user.getName(), user.getEmail());
+    }
+}
