@@ -123,14 +123,36 @@ public class HabitService {
 
     @Transactional(readOnly = true)
     public List<ArchivedHabitResponseDto> listArchived(UUID userId) {
-        return habitRepository.findByUser_IdAndArchivedTrue(userId, Sort.by(Sort.Direction.DESC, "archivedAt"))
+        List<Habit> habits = habitRepository
+                .findByUser_IdAndArchivedTrue(userId, Sort.by(Sort.Direction.DESC, "archivedAt"));
+
+        if (habits.isEmpty()) {
+            return List.of();
+        }
+
+        List<UUID> habitIds = habits.stream().map(Habit::getId).toList();
+
+        Map<UUID, List<DailyLog>> logsByHabit = dailyLogRepository
+                .findByHabit_IdInOrderByDateAsc(habitIds)
                 .stream()
-                .map(habit -> new ArchivedHabitResponseDto(
-                        habit.getId(),
-                        habit.getName(),
-                        habit.getCreatedAt(),
-                        habit.getArchivedAt()
-                ))
+                .collect(Collectors.groupingBy(log -> log.getHabit().getId()));
+
+        return habits.stream()
+                .map(habit -> {
+                    List<DailyLogStatus> statuses = logsByHabit.getOrDefault(habit.getId(), List.of())
+                            .stream()
+                            .map(DailyLog::getStatus)
+                            .toList();
+
+                    return new ArchivedHabitResponseDto(
+                            habit.getId(),
+                            habit.getName(),
+                            habit.getCreatedAt(),
+                            habit.getArchivedAt(),
+                            StreakCalculator.longestStreak(statuses),
+                            statuses.stream().filter(status -> status == DailyLogStatus.RECAIDA).count()
+                    );
+                })
                 .toList();
     }
 

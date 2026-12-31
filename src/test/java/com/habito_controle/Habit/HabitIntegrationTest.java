@@ -811,4 +811,79 @@ class HabitIntegrationTest {
                 .andExpect(jsonPath("$[1].longestStreak").value(0))
                 .andExpect(jsonPath("$[1].lastLogStatus").value("RECAIDA"));
     }
+
+    @Test
+    void listArchived_shouldReturnLongestStreakAndRelapseCount_whenArchivedHabitHasLogs() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Redes sociais"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(post("/habits/" + habitId + "/logs")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "date": "%s",
+                                  "status": "RECAIDA"
+                                }
+                                """.formatted(LocalDate.now())))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/habits/" + habitId + "/archive")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/habits/archived")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(habitId))
+                .andExpect(jsonPath("$[0].archivedAt").isNotEmpty())
+                .andExpect(jsonPath("$[0].longestStreak").value(0))
+                .andExpect(jsonPath("$[0].relapseCount").value(1));
+    }
+
+    @Test
+    void listArchived_shouldReturnZeroStreakAndRelapses_whenArchivedHabitHasNoLogs() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+
+        String createResponse = mockMvc.perform(post("/habits")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Redes sociais"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String habitId = JsonPath.read(createResponse, "$.id");
+
+        mockMvc.perform(post("/habits/" + habitId + "/archive")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/habits/archived")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].longestStreak").value(0))
+                .andExpect(jsonPath("$[0].relapseCount").value(0));
+    }
 }

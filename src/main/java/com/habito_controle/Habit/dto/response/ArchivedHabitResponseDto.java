@@ -7,5 +7,7 @@ public record ArchivedHabitResponseDto(
         UUID id,
         String name,
         LocalDateTime createdAt,
-        LocalDateTime archivedAt
+        LocalDateTime archivedAt,
+        int longestStreak,
+        long relapseCount
 ) {}

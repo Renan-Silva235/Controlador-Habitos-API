@@ -399,4 +399,86 @@ class HabitServiceTest {
         verify(dailyLogRepository).findByHabit_IdInOrderByDateAsc(List.of(habitIdA, habitIdB));
         verify(dailyLogRepository, never()).findByHabit_IdOrderByDateAsc(any());
     }
+
+    @Test
+    void listArchived_shouldReturnZeroStreakAndRelapses_whenArchivedHabitHasNoLogs() {
+        UUID userId = UUID.randomUUID();
+        UUID habitId = UUID.randomUUID();
+
+        Habit habit = new Habit();
+        habit.setName("Redes sociais");
+        habit.setArchived(true);
+        habit.setArchivedAt(LocalDateTime.now());
+        ReflectionTestUtils.setField(habit, "id", habitId);
+
+        when(habitRepository.findByUser_IdAndArchivedTrue(eq(userId), any(Sort.class)))
+                .thenReturn(List.of(habit));
+        when(dailyLogRepository.findByHabit_IdInOrderByDateAsc(List.of(habitId)))
+                .thenReturn(List.of());
+
+        List<ArchivedHabitResponseDto> response = habitService.listArchived(userId);
+
+        assertEquals(1, response.size());
+        assertEquals(0, response.get(0).longestStreak());
+        assertEquals(0, response.get(0).relapseCount());
+    }
+
+    @Test
+    void listArchived_shouldCalculateLongestStreakAndRelapsesPerHabitWithSingleLogsQuery() {
+        UUID userId = UUID.randomUUID();
+        UUID habitIdA = UUID.randomUUID();
+        UUID habitIdB = UUID.randomUUID();
+
+        Habit habitA = new Habit();
+        habitA.setName("Redes sociais");
+        habitA.setArchived(true);
+        habitA.setArchivedAt(LocalDateTime.now());
+        ReflectionTestUtils.setField(habitA, "id", habitIdA);
+
+        Habit habitB = new Habit();
+        habitB.setName("Cigarro");
+        habitB.setArchived(true);
+        habitB.setArchivedAt(LocalDateTime.now());
+        ReflectionTestUtils.setField(habitB, "id", habitIdB);
+
+        DailyLogStatus[] statusesA = {
+                DailyLogStatus.TRANQUILO,
+                DailyLogStatus.DIFICULDADE,
+                DailyLogStatus.TRANQUILO,
+                DailyLogStatus.RECAIDA,
+                DailyLogStatus.TRANQUILO,
+                DailyLogStatus.RECAIDA
+        };
+
+        List<DailyLog> logs = new java.util.ArrayList<>();
+        for (int i = 0; i < statusesA.length; i++) {
+            DailyLog log = createDailyLog(LocalDate.of(2026, 12, 1).plusDays(i), statusesA[i]);
+            log.setHabit(habitA);
+            logs.add(log);
+        }
+
+        DailyLog logB = createDailyLog(LocalDate.of(2026, 12, 1), DailyLogStatus.RECAIDA);
+        logB.setHabit(habitB);
+        logs.add(logB);
+
+        when(habitRepository.findByUser_IdAndArchivedTrue(eq(userId), any(Sort.class)))
+                .thenReturn(List.of(habitA, habitB));
+        when(dailyLogRepository.findByHabit_IdInOrderByDateAsc(List.of(habitIdA, habitIdB)))
+                .thenReturn(logs);
+
+        List<ArchivedHabitResponseDto> response = habitService.listArchived(userId);
+
+        assertEquals(2, response.size());
+
+        assertEquals("Redes sociais", response.get(0).name());
+        assertEquals(3, response.get(0).longestStreak());
+        assertEquals(2, response.get(0).relapseCount());
+
+        assertEquals("Cigarro", response.get(1).name());
+        assertEquals(0, response.get(1).longestStreak());
+        assertEquals(1, response.get(1).relapseCount());
+
+        verify(dailyLogRepository).findByHabit_IdInOrderByDateAsc(List.of(habitIdA, habitIdB));
+        verify(dailyLogRepository, never()).findByHabit_IdOrderByDateAsc(any());
+    }
 }
